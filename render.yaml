@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: corelay
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PRISMTRACE_API_KEY
+        sync: false
+      - key: PRISMTRACE_PROJECT_ID
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

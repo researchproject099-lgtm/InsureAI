@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoRelay: Personal AI Operations Team</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16181d;--mute:#5d6470;--line:#e3e6eb;--sent:#2563eb;--atlas:#15803d;--relay:#7c3aed;--human:#b45309;--ok:#15803d;--bad:#b91c1c;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:16px;padding:12px 24px;background:#0f172a;color:#fff}
+header h1{font-size:18px;margin:0;letter-spacing:.2px}header .sub{color:#94a3b8;font-size:13px}
+header .sp{flex:1}.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:#1e293b;color:#cbd5e1;border:1px solid #334155}
+.pill.on{background:#052e16;color:#86efac;border-color:#166534}
+nav{display:flex;gap:4px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;padding:12px 14px;font:inherit;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent}
+nav button.act{color:var(--ink);border-color:var(--ink);font-weight:600}
+main{padding:18px 24px;max-width:1500px;margin:auto}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn.pri{background:#0f172a;color:#fff;border-color:#0f172a}.btn.sm{padding:3px 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:14px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:24px}.kpi span{color:var(--mute);font-size:12px}
+.grid{display:grid;grid-template-columns:minmax(380px,1.05fr) 1.4fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:14px}
+.persona{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.persona i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.Sentinel{color:var(--sent)}.Sentinel i{background:var(--sent)}.Atlas{color:var(--atlas)}.Atlas i{background:var(--atlas)}
+.Relay{color:var(--relay)}.Relay i{background:var(--relay)}.Human{color:var(--human)}.Human i{background:var(--human)}.Router{color:var(--mute)}.Router i{background:var(--mute)}
+.pocket{border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.pocket summary{padding:9px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;font-weight:600}
+.pocket summary .n{margin-left:auto;color:var(--mute);font-weight:400}
+.item{display:flex;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid var(--line);cursor:pointer}
+.item:hover,.item.sel{background:#f1f5f9}.item .s{flex:1;min-width:0}
+.st{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid;white-space:nowrap}
+.st.completed,.st.approved{color:var(--ok);border-color:#bbf7d0;background:#f0fdf4}
+.st.needs_approval{color:var(--warn);border-color:#fde68a;background:#fffbeb}
+.st.escalated,.st.rejected{color:var(--bad);border-color:#fecaca;background:#fef2f2}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.muted{color:var(--mute)}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--bad);font-weight:600}
+.feed{max-height:330px;overflow:auto}.feed div{padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.msg{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap}
+.hist{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
+.bar{height:10px;background:#e5e7eb;border-radius:5px;overflow:hidden}.bar>div{height:100%}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+.hide{display:none}
+pre.kb{white-space:pre-wrap;font-size:13px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>CoRelay</h1><span class="sub">Personal AI Operations Team · Auto Claims (ClaimRelay)</span>
+  <span class="sp"></span>
+  <span class="pill" id="prismPill">PRISM: off</span>
+  <span class="pill" id="llmPill">LLM: rules</span>
+  <span class="pill mono" id="sess"></span>
+</header>
+<nav>
+  <button data-t="ops" class="act">Operations</button>
+  <button data-t="review">Review workspace</button>
+  <button data-t="registry">Assurance Registry</button>
+  <button data-t="eval">Evaluation &amp; PRISM</button>
+  <button data-t="kb">Knowledge base</button>
+</nav>
+<main>
+<section id="ops">
+  <div class="row">
+    <button class="btn pri" id="runBtn">▶ Run CoRelay on backlog</button>
+    <span class="muted">16 synthetic auto claims · NY / CA / TX · today <span id="today"></span></span>
+    <span class="sp" style="flex:1"></span>
+    <span class="persona Sentinel"><i></i>Sentinel: assurance</span>
+    <span class="persona Atlas"><i></i>Atlas: operations</span>
+    <span class="persona Relay"><i></i>Relay: resolution</span>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div id="opsBody"></div>
+</section>
+<section id="review" class="hide"></section>
+<section id="registry" class="hide"></section>
+<section id="eval" class="hide"></section>
+<section id="kb" class="hide"><div class="card"><h3>Public regulatory knowledge base (also uploaded to the PRISM project KB)</h3><pre class="kb" id="kbText"></pre></div></section>
+</main>
+<script>
+let S=null, sel=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P=n=>`<span class="persona ${n}"><i></i>${n}</span>`;
+const st=s=>`<span class="st ${s}">${s.replace('_',' ')}</span>`;
+async function api(p,m='GET',b){const r=await fetch(p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});return r.json()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('act',x===b));document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!==b.dataset.t));if(b.dataset.t==='kb')loadKb()});
+$('#runBtn').onclick=async()=>{$('#runBtn').disabled=true;$('#runBtn').textContent='Running personas…';S=await api('/api/run','POST');sel=null;$('#runBtn').disabled=false;$('#runBtn').textContent='↻ Re-run on backlog';render()};
+async function loadKb(){$('#kbText').textContent=await (await fetch('/api/kb')).text()}
+
+function render(){
+  $('#today').textContent=S.today;$('#sess').textContent=S.session;
+  $('#prismPill').textContent='PRISM: '+(S.prism.enabled?'connected':'local only');$('#prismPill').classList.toggle('on',S.prism.enabled);
+  $('#llmPill').textContent=S.llm.enabled?'LLM: '+S.llm.model:'LLM: rules';$('#llmPill').classList.toggle('on',S.llm.enabled);
+  const m=S.metrics;
+  $('#kpis').innerHTML=[['Open claims',m.open_claims],['Verified completions',m.verified_completions],['Needs human review',m.needs_review],['Deadline risk flags',m.risk_flags],['Errors caught by Sentinel',m.errors_caught],['First-pass validation',m.first_pass_rate==null?'–':Math.round(m.first_pass_rate*100)+'%']].map(([a,b])=>`<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join('');
+  renderOps();renderReview();renderRegistry();renderEval();
+}
+function renderOps(){
+  if(!S.ran){$('#opsBody').innerHTML='<div class="card empty">Press <b>Run CoRelay on backlog</b>. Atlas investigates, Sentinel validates against the shared Assurance Registry, and Relay resolves what it is authorised to.</div>';return}
+  const pockets=S.pockets.map(p=>`<details class="pocket" open><summary>${esc(p.title)}<span class="n">${p.items.length} items</span></summary>
+    ${p.items.map(a=>`<div class="item ${sel===a.id?'sel':''}" onclick="pick('${a.id}')"><span class="mono">${a.claim}</span><span class="s">${esc(a.summary)}</span>${a.history.some(h=>h.failed)?'<span class="st escalated" title="corrected after failed check">corrected</span>':''}${st(a.state)}</div>`).join('')}
+    ${p.items.some(a=>a.state==='needs_approval')?`<div class="item"><button class="btn sm" onclick="bulk('${p.key}')">Bulk-approve eligible (${p.items.filter(a=>a.state==='needs_approval').length})</button><span class="muted">Each item keeps its own audit record</span></div>`:''}
+  </details>`).join('');
+  const col=S.collectable.map(id=>`<button class="btn sm" onclick="collect('${id}')">📞 ${id}</button>`).join(' ');
+  $('#opsBody').innerHTML=`<div class="grid"><div>
+    <div class="card"><h3>Task pockets</h3>${pockets}</div>
+    <div class="card"><h3>${P('Relay')} Simulated customer calls (synthetic): collect missing info, which triggers re-evaluation</h3>${col||'<span class="muted">No pending calls</span>'}<div id="call"></div></div>
+  </div><div>
+    <div class="card" id="detail">${detail()}</div>
+    <div class="card"><h3>Team activity (shared workspace events)</h3><div class="feed">${S.events.map(e=>`<div><span class="muted mono">${e.ts}</span> ${P(e.persona)} <span class="mono">${e.claim}</span> <b>${e.kind.replace(/_/g,' ')}</b>: ${esc(e.detail)}</div>`).join('')}</div></div>
+  </div></div>`;
+}
+function detail(){
+  const a=S.actions.find(x=>x.id===sel);
+  if(!a)return '<h3>Record detail</h3><div class="muted">Select a task to see its evidence, the checks that apply to it, and its correction history.</div>';
+  const c=S.claims.find(x=>x.id===a.claim);
+  return `<h3>${c.id} · ${esc(c.claimant)} · ${c.state} ${st(a.state)}</h3>
+  <div class="row muted" style="margin-bottom:8px">Proposed by ${P(a.persona)} · ${a.type.replace(/_/g,' ')} · attempts ${a.attempts} · trace <span class="mono">${a.trace_id.slice(0,10)}</span></div>
+  <table><tr><th>Estimate</th><th>Limit</th><th>Deductible</th><th>Prior paid</th><th>Third party</th><th>Deadline (${c.rule_id||''})</th></tr>
+  <tr><td>${c.repair_estimate?'$'+c.repair_estimate.toLocaleString():'<span class="fail">missing</span>'}</td><td>$${c.coverage_limit.toLocaleString()}</td><td>$${c.deductible}</td><td>$${c.prior_payments.toLocaleString()}</td><td>${c.third_party_involved}</td><td>${c.deadline||''} ${c.days_left!=null?`(${c.days_left<0?'<span class="fail">overdue</span>':c.days_left+'d'})`:''}</td></tr></table>
+  <p><b>Proposed action:</b> ${esc(a.summary)}</p>
+  ${a.payload.message?`<div class="msg">${esc(a.payload.message)}</div>`:''}
+  ${a.payload.formula?`<div class="mono">Formula (calc v${a.payload.calc_version}): ${esc(a.payload.formula)} = $${a.payload.amount.toLocaleString()}</div>`:''}
+  <h3 style="margin-top:12px">Evidence</h3>${c.evidence.map(e=>`<div>• ${esc(e.type)}: <span class="muted">${esc(e.source)}</span> ${e.verified?'<span class="pass">verified</span>':'<span class="fail">unverified customer statement</span>'} ${e.value?esc(e.value):''}</div>`).join('')}
+  <h3 style="margin-top:12px">${P('Sentinel')} Applicable standards (latest run)</h3>
+  <table>${a.validations.map(v=>`<tr><td class="mono">${v.check} v${v.version}</td><td class="${v.passed?'pass':'fail'}">${v.passed?'PASS':'FAIL'}</td><td>${esc(v.detail)}</td></tr>`).join('')}</table>
+  <h3 style="margin-top:12px">Failure &amp; correction history</h3>
+  ${a.history.length?a.history.map(h=>`<div class="hist">${P(h.by==='Human adjuster'?'Human':h.by)} ${h.attempt?'attempt '+h.attempt+': ':''}${h.failed?'<span class="fail">failed '+h.failed.join(', ')+'</span>, ':''}${esc(h.note)}${h.detail?'<div class="muted">'+h.detail.map(esc).join('<br>')+'</div>':''}</div>`).join(''):'<div class="muted">Passed on first attempt.</div>'}
+  ${['needs_approval','escalated'].includes(a.state)?`<div class="row" style="margin-top:10px"><button class="btn pri" onclick="decide('${a.id}','approve')">Approve</button><button class="btn" onclick="decide('${a.id}','reject')">Reject</button></div>`:''}`;
+}
+function renderReview(){
+  const r=S.actions.filter(a=>['needs_approval','escalated'].includes(a.state));
+  $('#review').innerHTML=`<div class="card"><h3>Decisions that need a human (${r.length})</h3><p class="muted">Coverage, liability, settlements, payments and conflicting evidence never auto-execute.</p>
+  <table><tr><th>Claim</th><th>Persona</th><th>Proposal</th><th>Why a human</th><th>State</th><th></th></tr>
+  ${r.map(a=>`<tr><td class="mono">${a.claim}</td><td>${P(a.persona)}</td><td>${esc(a.summary)}</td><td>${a.state==='escalated'?esc((a.history.at(-1)||{}).note):'Restricted action (QA-006)'}</td><td>${st(a.state)}</td><td><button class="btn sm" onclick="decide('${a.id}','approve')">Approve</button> <button class="btn sm" onclick="decide('${a.id}','reject')">Reject</button></td></tr>`).join('')}</table></div>`;
+}
+function renderRegistry(){
+  $('#registry').innerHTML=`<div class="card"><h3>Shared Assurance Registry: defined once, inherited by every persona and task type</h3>
+  <table><tr><th>ID</th><th>Standard</th><th>Level</th><th>Owner</th><th>Version</th><th>Validation method</th><th>Severity</th><th>On fail</th><th>Status</th></tr>
+  ${S.registry.map(r=>`<tr><td class="mono">${r.id}</td><td>${r.name}</td><td>${r.level}</td><td>${r.owner}</td><td>v${r.version}</td><td>${esc(r.method)}</td><td>${r.severity}</td><td>${r.on_fail}</td><td class="pass">approved</td></tr>`).join('')}</table></div>
+  <div class="card"><h3>Inheritance: task acceptance criteria select the checks that apply</h3><table><tr><th>Task type</th>${S.registry.map(r=>`<th class="mono">${r.id}</th>`).join('')}</tr>
+  ${Object.entries(S.applicability).map(([t,ids])=>`<tr><td>${t.replace(/_/g,' ')}</td>${S.registry.map(r=>`<td>${ids.includes(r.id)?'●':''}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="card"><h3>Regression tests proposed from runtime failures</h3>${S.regressions.length?`<table><tr><th>ID</th><th>Standard</th><th>Test</th><th>Origin</th><th>Status</th></tr>${S.regressions.map(r=>`<tr><td class="mono">${r.id}</td><td>${r.standard}</td><td>${esc(r.test)}</td><td class="mono">${r.from}</td><td>${r.status}</td></tr>`).join('')}</table>`:'<span class="muted">Run the backlog to surface failures.</span>'}
+  <p class="muted">Agents can't weaken their own standards. An authorised owner approves each change before release.</p></div>`;
+}
+function renderEval(){
+  const e=S.eval;
+  const bar=(lbl,r,c)=>`<div style="margin:8px 0"><div class="row"><b style="width:260px">${lbl}</b><span>${Math.round(r.pass_rate*100)}% (${r.rows.filter(x=>x.passed).length}/${r.rows.length})</span><span class="muted mono">PRISM trajectory: ${r.trajectory||'n/a'}</span></div><div class="bar"><div style="width:${r.pass_rate*100}%;background:${c}"></div></div></div>`;
+  $('#eval').innerHTML=`<div class="card"><div class="row"><h3 style="margin:0">Golden benchmark: settlement calculation (before / after)</h3><button class="btn pri" onclick="evalRun()">Run benchmark</button></div>
+  ${e?`${bar('Before: Atlas calc v1, no assurance',e.baseline,'#b91c1c')}${bar('CoRelay: Atlas v1 + Sentinel QA-003 loop',e.assured,'#2563eb')}${bar('After fix: Atlas calc v2 released',e.fixed,'#15803d')}
+  <table><tr><th>Case</th><th>Expected</th><th>Before</th><th>CoRelay (caught → corrected)</th><th>After fix</th></tr>${e.baseline.rows.map((r,i)=>`<tr><td class="mono">${r.case}</td><td>$${r.expected.toLocaleString()}</td><td class="${r.passed?'pass':'fail'}">$${r.got.toLocaleString()}</td><td class="${e.assured.rows[i].passed?'pass':'fail'}">$${e.assured.rows[i].got.toLocaleString()} ${e.assured.rows[i].caught?'(caught)':''}</td><td class="${e.fixed.rows[i].passed?'pass':'fail'}">$${e.fixed.rows[i].got.toLocaleString()}</td></tr>`).join('')}</table>
+  <p class="muted">Root cause: Atlas v1 omitted prior partial payments from the remaining settlement. Sentinel's deterministic QA-003 caught every case at runtime. The fix (calc v2) became regression test RT-001.</p>`:'<p class="muted">Not run yet.</p>'}</div>
+  <div class="card"><h3>Claim trajectories submitted to PRISM</h3>${S.trajectories.length?`<table><tr><th>Claim</th><th>Trajectory id</th><th>Steps</th><th>Final status</th></tr>${S.trajectories.map(t=>`<tr><td class="mono">${t.claim}</td><td class="mono">${t.id||'–'}</td><td>${t.steps}</td><td class="${t.status==='success'?'pass':'fail'}">${t.status}</td></tr>`).join('')}</table>`:'<span class="muted">Run the backlog first.</span>'}</div>
+  <div class="card"><h3>PRISM telemetry log ${S.prism.enabled?'(sent to api.prism.blockconvey.com)':'(local only: set PRISMTRACE_API_KEY and PRISMTRACE_PROJECT_ID)'}</h3><div class="feed">${S.prism.log.map(l=>`<div><span class="muted mono">${l.ts}</span> <b>${l.kind}</b> ${P(l.agent)} ${l.model?'<span class="mono">'+esc(l.model)+'</span>':''} ${l.steps?l.steps+' steps · '+l.status:''} <span class="muted">${esc((l.output||'').slice(0,140))}</span></div>`).join('')}</div></div>`;
+}
+window.pick=id=>{sel=id;renderOps()};
+window.decide=async(id,d)=>{S=await api('/api/actions/'+id,'POST',{decision:d});render()};
+window.bulk=async k=>{S=await api(`/api/pockets/${k}/approve`,'POST');render()};
+window.collect=async id=>{const r=await api('/api/relay/'+id,'POST');S=r.state;render();$('#call').innerHTML=`<div class="msg" style="margin-top:8px">${P('Relay')} call with ${id}: “${esc(r.transcript)}”<br><span class="muted">Stored as an unverified customer statement → Atlas and Sentinel re-evaluated the record.</span></div>`};
+window.evalRun=async()=>{S=await api('/api/eval','POST');render()};
+api('/api/state').then(s=>{S=s;render()});
+</script>
+</body>
+</html>
