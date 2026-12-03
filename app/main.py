@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
@@ -76,6 +76,32 @@ def bulk(pocket: str):
 def evaluate():
     engine.run_benchmark()
     return engine.snapshot()
+
+
+@app.post("/api/agent")
+async def agent(request: Request):
+    """Chat endpoint for external evaluation. Accepts {message}, {input}, {prompt}, {query} or OpenAI-style {messages}."""
+    from . import chat
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if isinstance(body, str):
+        body = {"message": body}
+    msg = body.get("message") or body.get("input") or body.get("prompt") or body.get("query") or body.get("question")
+    if not msg and isinstance(body.get("messages"), list):
+        users = [m for m in body["messages"] if isinstance(m, dict) and m.get("role") == "user"]
+        content = (users or body["messages"])[-1].get("content", "") if (users or body["messages"]) else ""
+        msg = content if isinstance(content, str) else " ".join(p.get("text", "") for p in content if isinstance(p, dict))
+    res = chat.answer(str(msg or ""), body.get("session_id") or body.get("conversation_id"))
+    res["choices"] = [{"message": {"role": "assistant", "content": res["response"]}}]  # OpenAI-compatible shape
+    return res
+
+
+@app.get("/api/agent")
+def agent_get(q: str = ""):
+    from . import chat
+    return chat.answer(q)
 
 
 @app.get("/api/kb", response_class=PlainTextResponse)
