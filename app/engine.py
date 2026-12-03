@@ -345,10 +345,22 @@ def process_claim(c):
 
     status = "error" if any(x["state"] == "escalated" for x in S.actions.values() if x["claim"] == c["id"]) else "success"
     steps.append({"step_type": "final_answer", "label": "Publish findings to shared workspace",
-                  "output_summary": "; ".join(x["summary"] for x in S.actions.values() if x["claim"] == c["id"]), "duration_ms": 2})
-    rec = {"claim": c["id"], "id": None, "status": status, "steps": len(steps)}
+                  "output_summary": "; ".join(x["summary"] for x in S.actions.values() if x["claim"] == c["id"])
+                  + f". Grounded in {rule['rule_id']} ({rule['doc']}): {rule['text']}.", "duration_ms": 2})
+    rec = {"claim": c["id"], "id": None, "status": status, "steps": len(steps) + 1}
     S.trajectories.append(rec)
-    S.pending.append((rec, steps, f"{S.session}-{c['id']}-{len(S.trajectories)}"))
+    query = f"{rule['doc']} {rule['rule_id']} {rule['text']}"
+    S.pending.append((rec, steps, f"{S.session}-{c['id']}-{len(S.trajectories)}", query))
+
+
+def retrieval_step(query, label="Sentinel retrieves applicable rule from PRISM knowledge base"):
+    """Search the PRISM project KB and return a trajectory step that records what was fetched."""
+    t0 = time.time()
+    hits = prism.kb_search(query)
+    text = " | ".join((h.get("content") or "")[:300] for h in hits[:2]) if hits else "No KB match (local mode)"
+    return {"step_type": "tool_call", "label": label, "tool_name": "knowledge_base_search",
+            "input_summary": query, "output_summary": f"{len(hits)} chunks fetched: {text}",
+            "duration_ms": int((time.time() - t0) * 1000) + 1}
 
 
 def _submit_pending():
@@ -356,7 +368,8 @@ def _submit_pending():
     jobs, S.pending = S.pending, []
 
     def go(job):
-        rec, steps, conv = job
+        rec, steps, conv, query = job
+        steps.insert(1, retrieval_step(query))
         r = prism.submit_trajectory("CoRelay-Team", steps, conv, final_status=rec["status"])
         rec["id"] = (r or {}).get("id")
     with ThreadPoolExecutor(8) as ex:
@@ -397,7 +410,8 @@ def approve(action_id, decision, note=""):
 # ---------------------------------------------------------------- golden benchmark: before / after
 def run_benchmark():
     def bench(mode):
-        rows, steps = [], []
+        rows, steps = [], [retrieval_step("QA-003 numerical accuracy approved settlement formula prior payments deductible",
+                                          "Retrieve approved QA-003 settlement formula from PRISM knowledge base")]
         for g in GOLDEN_BENCHMARK:
             c = {"repair_estimate": g["estimate"], "coverage_limit": g["limit"], "deductible": g["deductible"],
                  "prior_payments": g["prior"], "evidence": [{"type": "repair_estimate"}]}

@@ -58,6 +58,14 @@ def kb_sync():
     path = Path(__file__).resolve().parent.parent / "kb" / "claims_regulations_public.md"
     if not _pt:
         return {"local": True, "file": path.name}
+    from .engine import REGISTRY
+    lines = ["# CoRelay Assurance Registry (approved standards)", ""]
+    for r in REGISTRY:
+        lines += [f"## {r['id']} {r['name']} v{r['version']}", f"- Owner: {r['owner']}",
+                  f"- Validation: {r['method']}", f"- Severity: {r['severity']}; on failure: {r['on_fail']}", ""]
+    reg = "\n".join(lines)
+    _pt.kb_upload(filename="assurance_registry.md", content=reg, description="CoRelay approved QA standards",
+                  content_type="text/markdown", kind="procedure")
     return _pt.kb_upload(filename=path.name, content=path.read_text(encoding="utf-8"),
                          description="Public claims-handling timeframes (NY Reg 64, CA FCSPR, TX Ch.542, NAIC #902)",
                          content_type="text/markdown", kind="policy")
