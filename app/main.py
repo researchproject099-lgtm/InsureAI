@@ -13,10 +13,13 @@ KB = Path(__file__).resolve().parent.parent / "kb" / "claims_regulations_public.
 
 @app.on_event("startup")
 def _startup():
-    try:
-        engine.S.kb_upload = prism.kb_sync()
-    except Exception as e:  # never block startup on telemetry
-        engine.S.kb_upload = {"error": str(e)}
+    def sync():
+        try:
+            engine.S.kb_upload = prism.kb_sync()
+        except Exception as e:  # never block startup on telemetry
+            engine.S.kb_upload = {"error": str(e)}
+    import threading
+    threading.Thread(target=sync, daemon=True).start()
 
 
 @app.get("/")

@@ -84,6 +84,7 @@ class Store:
         self.session = f"corelay-{uuid.uuid4().hex[:8]}"
         self.eval = None
         self.trajectories = []
+        self.pending = []
         self.ran = False
 
     # ---------------- event router (infrastructure, not an LLM supervisor)
@@ -345,8 +346,21 @@ def process_claim(c):
     status = "error" if any(x["state"] == "escalated" for x in S.actions.values() if x["claim"] == c["id"]) else "success"
     steps.append({"step_type": "final_answer", "label": "Publish findings to shared workspace",
                   "output_summary": "; ".join(x["summary"] for x in S.actions.values() if x["claim"] == c["id"]), "duration_ms": 2})
-    r = prism.submit_trajectory("CoRelay-Team", steps, f"{S.session}-{c['id']}", final_status=status)
-    S.trajectories.append({"claim": c["id"], "id": (r or {}).get("id"), "status": status, "steps": len(steps)})
+    rec = {"claim": c["id"], "id": None, "status": status, "steps": len(steps)}
+    S.trajectories.append(rec)
+    S.pending.append((rec, steps, f"{S.session}-{c['id']}-{len(S.trajectories)}"))
+
+
+def _submit_pending():
+    from concurrent.futures import ThreadPoolExecutor
+    jobs, S.pending = S.pending, []
+
+    def go(job):
+        rec, steps, conv = job
+        r = prism.submit_trajectory("CoRelay-Team", steps, conv, final_status=rec["status"])
+        rec["id"] = (r or {}).get("id")
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(go, jobs))
 
 
 def run_all():
@@ -355,6 +369,7 @@ def run_all():
     S.emit("run_started", "-", "Router", f"Loaded {len(S.claims)} synthetic claims")
     for c in S.claims.values():
         process_claim(c)
+    _submit_pending()
     prism.flush()
 
 
@@ -365,6 +380,7 @@ def relay_collect(claim_id):
         return None
     S.emit("customer_response", claim_id, "Relay", transcript)
     process_claim(c)  # new evidence reactivates Atlas and Sentinel
+    _submit_pending()
     prism.flush()
     return transcript
 
