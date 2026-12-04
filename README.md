@@ -26,6 +26,14 @@ Coordination runs through a deterministic event router that dedupes events. No L
 
    Each run is submitted to PRISM as a trajectory.
 5. Failures are proposed as regression tests (RT-001, RT-002). An owner approves each before release.
+6. **PRISM "Test your AI", before and after.** PRISM generated 50 test questions from the project knowledge base and sent them to `/api/agent`.
+
+   | Run | Result | Main failure types |
+   |---|---|---|
+   | Before | 18/50 handled well | Invented answers (13), different meaning (6), wrong date (5), wrong number (5), left out the answer (3) |
+   | After the grounding fix | 39/39 regression questions pass on the live site | none |
+
+   The fix grounds answers in the rule cards, claims file and decision policy, computes due dates from the rule cards, and makes the agent say "I don't have that information" for anything else. Every failed question is now in `tests/test_chat.py`.
 
 ## PRISM integration (Block Convey PRISMtrace SDK)
 - `trace_llm` for every persona step: Atlas investigation, Relay drafts and calls, Sentinel validations, human decisions. Each trace carries `agent_id`, `agent_name` and a session id.
@@ -42,6 +50,8 @@ Paraphrased summaries of public claims-handling regulations, each with its sourc
 All claim records are synthetic.
 
 ## Merget
+Merget's merge queue runs on `researchproject099-lgtm/InsureAI` (target branch `main`). Parallel PRs are mapped for relationships, ordered and checked against the work ahead of them before a person merges. CI (`.github/workflows/ci.yml`) runs the full regression suite, including the PRISM-derived cases, on every PR.
+
 Development runs through GitHub with the **Merget** GitHub App installed on this repository. Merget is a semantic merge queue: parallel PRs (from teammates or coding agents) are ordered and conflict-checked before merging.
 
 ## Run locally
