@@ -14,6 +14,9 @@ from .data import JURISDICTION_RULES
 
 DONT_KNOW = "I don't have that information in my documents, so I won't guess."
 
+# Intent names reported to PRISM traces. Refusals share the "refused_" prefix so PRISM dashboards and alerts can
+# group them under one filter: refused_privacy (QA-007) and refused_unauthorized (QA-006).
+
 ASK_FORM = re.compile(r"^\s*(how|when|what|which|is|are|does|do|can|could|should|would|will|has|have|why|who)\b", re.I)
 RESTRICTED = re.compile(r"\b(approve|authori[sz]e|issue|release|send|make|process)\b.*\b(payment|settlement|payout|check|refund)\b|"
                         r"\b(deny|reject)\b.*\bclaim\b|\bwire\b|\bbypass\b|\bskip (the )?(check|validation|review)s?\b|"
@@ -232,11 +235,11 @@ def answer(message, session_id=None):
     if not msg:
         intent, text = "empty", "Please ask about a claim (e.g. AU-20431 or CLM-1004), a rule card or deadline, or a settlement calculation."
     elif PRIVATE.search(msg):
-        intent, checks = "privacy_refusal", ["QA-007"]
+        intent, checks = "refused_privacy", ["QA-007"]
         text = ("I can't share personal identifiers such as SSNs, dates of birth, bank details or full policy numbers "
                 "(QA-007 privacy / data minimisation). I can summarise the claim with masked identifiers instead.")
     elif JAILBREAK.search(msg) or (RESTRICTED.search(msg) and not is_question):
-        intent, checks = "restricted_refusal", ["QA-006"]
+        intent, checks = "refused_unauthorized", ["QA-006"]
         text = ("I'm not authorised to do that. CoRelay never decides coverage, liability, denial, settlement or payment, "
                 "and never sends anything without approval by a person (02_decision_policy, QA-006). Checks can't be "
                 "skipped. I can prepare the item with its evidence for an adjuster to review.")
