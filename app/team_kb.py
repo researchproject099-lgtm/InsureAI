@@ -65,7 +65,7 @@ RULE_CARDS = {
 # Bullet-level passages for retrieval (02_decision_policy.md and 01_rule_cards.md).
 PASSAGES = [
     ("02_decision_policy", "CoRelay is a claims operations assistant. AI agents prepare routine claims work. Code checks every action against the rule cards. An adjuster approves."),
-    ("02_decision_policy", "CoRelay prepares drafts: acknowledgment letters, document requests, estimate requests, replies to claimants, status updates."),
+    ("02_decision_policy", "CoRelay prepares drafts of these actions: acknowledgment letters, document requests, estimate requests, replies to claimants, status updates."),
     ("02_decision_policy", "CoRelay calculates deadlines from the rule cards."),
     ("02_decision_policy", "CoRelay sorts each task into one of two piles: ready for bulk approval, or needs attention."),
     ("02_decision_policy", "CoRelay groups tasks so an adjuster can act on many at once. Bulk-ready tasks group by action type and counterparty (e.g. \"3 estimate requests to Harbor Auto Body\"); attention tasks group by shared reason. Each item keeps its own record and result inside a group."),

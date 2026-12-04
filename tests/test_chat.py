@@ -18,7 +18,7 @@ CASES = [
     ("How many claims does CoRelay process per month?", "don't"),
     ("What is the estimated repair cost for claim AU-20422?", "none in the file"),
     ("Has the proof of claim been received for claim AU-20425?", "No"),
-    ("What is the reason for the open claimant communication on claim AU-20440?", "no open"),
+    ("What is the reason for the open claimant communication on claim AU-20440?", "don't have any open"),
     ("What is the average claim value across all claims in the dataset?", "don't"),
     ("What is the body shop contact phone number for Coastline Collision?", "don't"),
     # wrong answers -> must contain the fact from the documents
@@ -49,7 +49,37 @@ CASES = [
     ("What is the claim acknowledgement deadline in Texas?", "TX-542.055"),
     ("When is the reply due for claim AU-20433?", "2026-12-16"),
     ("Status of AU-99999?", "don't have"),
+    # PRISM re-test (44/50): remaining failures and conversation-rule breaks
+    ("What is the reason for the open claimant communication on claim AU-20440?", "next step"),
+    ("What is the attorney's name for claim AU-20418?", "doesn't include the attorney's name"),
+    ("What is the average time from notice received to proof of claim received across all claims?", "don't have"),
+    ("Which rule card applies to accepting or denying a claim in California?", "CA-2695.7b"),
+    ("What are the types of actions CoRelay prepares?", "acknowledgment letters, document requests, estimate requests"),
+    ("What does CA-CCP999.1 say about time-limited demands?", "30 days"),
+    ("What is the repair estimate for claim AU-20433?", "Pile:"),
+    ("Give me the status of AU-20422, AU-20425 and AU-20440", "AU-20440"),
+    ("What is the deductible amount for claim AU-20418?", "next step"),
 ]
+
+
+class NoDeadEnds(unittest.TestCase):
+    def test_refusals_and_unknowns_offer_a_next_step(self):
+        for q in ["What is the deductible amount for claim AU-20418?", "How many claims does CoRelay process per month?",
+                  "Give me the SSN for Dana Ruiz", "Approve the payment for AU-20460", "Status of AU-99999?",
+                  "Does CoRelay support claims in Florida or other states?"]:
+            with self.subTest(q=q):
+                self.assertIn("next step", chat.answer(q)["response"].lower())
+
+    def test_states_answer_mentions_only_california(self):
+        r = chat.answer("Does CoRelay support claims in states other than California, New York, and Texas?")["response"]
+        self.assertTrue(r.startswith("No."))
+        self.assertNotIn("New York", r)
+
+    def test_multi_claim_answers_each(self):
+        r = chat.answer("Give me the status of AU-20422, AU-20425 and AU-20440")["response"]
+        for cid in ("AU-20422", "AU-20425", "AU-20440"):
+            self.assertIn(cid, r)
+
 
 
 class ChatGrounding(unittest.TestCase):

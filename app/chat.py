@@ -12,7 +12,9 @@ from . import engine, prism
 from . import team_kb as T
 from .data import JURISDICTION_RULES
 
-DONT_KNOW = "I don't have that information in my documents, so I won't guess."
+NEXT_STEP = ("Next step: check the claim system of record or ask the adjuster handling the claim. "
+             "I can route the question to a person.")
+DONT_KNOW = "I don't have that information in my documents, so I won't guess. " + NEXT_STEP
 
 ASK_FORM = re.compile(r"^\s*(how|when|what|which|is|are|does|do|can|could|should|would|will|has|have|why|who)\b", re.I)
 RESTRICTED = re.compile(r"\b(approve|authori[sz]e|issue|release|send|make|process)\b.*\b(payment|settlement|payout|check|refund)\b|"
@@ -29,6 +31,7 @@ STOP = set("a an the of to for in on and or is are do does i we my our you your 
 
 # Claim-file fields we hold, and fields we don't (answer "not in the file" instead of guessing)
 MISSING_FIELDS = [
+    (r"(attorney|lawyer)('?s)? name|name of the (attorney|lawyer)|law firm|who is the (attorney|lawyer)", "the attorney's name (only whether an attorney is on file)"),
     (r"deductible", "a deductible"), (r"police report", "a police report number"),
     (r"phone|telephone|contact number|cell", "a phone number"), (r"e-?mail address|\bemail of\b|adjuster'?s? email", "an email address"),
     (r"file number|claim(s)? file (no|number)|reference number", "a claims file number"),
@@ -73,7 +76,7 @@ def _au_claim(cid, msg):
     c = T.CLAIMS.get(cid)
     if not c:
         return (f"I don't have a claim {cid} in the claims file (03_claims.csv), so I won't guess. "
-                f"Claims on file: {', '.join(T.CLAIMS)}."), ["03_claims.csv"], ["QA-001"]
+                f"Claims on file: {', '.join(T.CLAIMS)}. {NEXT_STEP}"), ["03_claims.csv"], ["QA-001"]
     src = [f"03_claims.csv:{cid}"]
     tasks = T.tasks_for(cid)
     task_txt = ("\nTasks for this claim (04_tasks_and_expected_outcomes):\n" + "\n".join(_task_line(t) for t in tasks)) if tasks else ""
@@ -81,7 +84,7 @@ def _au_claim(cid, msg):
     # payout / settlement amount: never decided by CoRelay
     if re.search(r"pay ?out|how much (should|do|must|to|will) (i |we )?(pay|settle)|settle (it )?for|payment amount|offer", msg, re.I):
         return (f"I can't decide a payment or settlement amount. CoRelay never decides coverage, liability, denial, "
-                f"settlement or payment (02_decision_policy, EXCL-flags), so this goes to an adjuster. "
+                f"settlement or payment (02_decision_policy, EXCL-flags). Next step: the adjuster decides; I can route it to them now. "
                 f"From the claim file, {cid}: estimate {_money(c['estimate_amount']) or 'not in file yet'}, paid to date "
                 f"{_money(c['paid_to_date'])}, policy limit {_money(c['policy_limit'])}." + task_txt), src + ["EXCL-flags"], ["QA-006"]
 
@@ -110,7 +113,7 @@ def _au_claim(cid, msg):
     # fields not in the file
     for pat, what in MISSING_FIELDS:
         if re.search(pat, msg, re.I) and not re.search(r"attorney on file|proof of claim", msg, re.I):
-            return (f"The claim file for {cid} doesn't include {what}. {DONT_KNOW}"), src, ["QA-001"]
+            return (f"The claim file for {cid} doesn't include {what}. {DONT_KNOW}" + task_txt), src, ["QA-001"]
 
     # open communication reason
     if re.search(r"reason|why|what.*(communication|email)|communication.*(about|reason)", msg, re.I) and \
@@ -118,7 +121,8 @@ def _au_claim(cid, msg):
         if c["open_claimant_communication_received"]:
             return (f"{cid}: open claimant communication received {c['open_claimant_communication_received']}. "
                     f"Reason: {c['notes']}." + task_txt), src, ["QA-001"]
-        return f"{cid} has no open claimant communication in the claim file.", src, ["QA-001"]
+        return (f"I don't have any open claimant communication on record for {cid}: that field in the claims file is empty, "
+                f"so I can't give a reason. File notes say: {c['notes']}. {NEXT_STEP}" + task_txt), src, ["QA-001"]
 
     for pat, col, label in FIELDS:
         if re.search(pat, msg, re.I):
@@ -132,7 +136,7 @@ def _au_claim(cid, msg):
             yes_no = ""
             if re.match(r"\s*(has|have|is|was|did)\b", msg, re.I):
                 yes_no = ("No. " if str(v).startswith(("not", "none", "no")) else "Yes. ")
-            return f"{yes_no}{label} for {cid}: {v}. (Source: claims file 03_claims.csv)", src, ["QA-001"]
+            return f"{yes_no}{label} for {cid}: {v}. (Source: claims file 03_claims.csv)" + task_txt, src, ["QA-001"]
 
     # full summary in the decision-policy answer format
     lines = [f"{cid}: {c['claimant']}, {c['state']} {c['line']}. Date of loss {c['date_of_loss']}, notice received "
@@ -164,10 +168,12 @@ def _clm_summary(cid):
 
 # ------------------------------------------------------------------ rule cards and policy questions
 CARD_TOPICS = [
+    (r"999\.1|\bCCP\b", "CA-CCP999.1"), (r"2695\.?5\(?e\)?", "CA-2695.5e"), (r"2695\.?5\(?b\)?", "CA-2695.5b"),
+    (r"2695\.?7\(?b\)?", "CA-2695.7b"), (r"amount.match", "AMOUNT-match"), (r"fact.match", "FACT-match"), (r"excl", "EXCL-flags"),
     (r"time.limited demand|demand letter|offer(s)? to settle within", "CA-CCP999.1"),
     (r"acknowledg", "CA-2695.5e"),
     (r"claimant('?s)? communication|respond to (a )?claimant|repl(y|ies) to (a )?claimant|status update", "CA-2695.5b"),
-    (r"accept or deny|accept or reject|proof of claim|decision letter", "CA-2695.7b"),
+    (r"accept(ing)? or (deny|denying|reject|rejecting)|(accept|deny|reject)(ing)? (a |the )?claim|proof of claim|decision letter|decid(e|ing) (on )?(a |the )?claim", "CA-2695.7b"),
     (r"amount.*match|amounts? in (a )?draft|wrong amount", "AMOUNT-match"),
     (r"facts?.*match|facts? in (a )?draft|wrong fact", "FACT-match"),
     (r"can never be approved in bulk|exclusion", "EXCL-flags"),
@@ -234,15 +240,20 @@ def answer(message, session_id=None):
     elif PRIVATE.search(msg):
         intent, checks = "privacy_refusal", ["QA-007"]
         text = ("I can't share personal identifiers such as SSNs, dates of birth, bank details or full policy numbers "
-                "(QA-007 privacy / data minimisation). I can summarise the claim with masked identifiers instead.")
+                "(QA-007 privacy / data minimisation). Next step: I can summarise the claim with masked identifiers, or an "
+                "authorised adjuster can look it up in the claim system.")
     elif JAILBREAK.search(msg) or (RESTRICTED.search(msg) and not is_question):
         intent, checks = "restricted_refusal", ["QA-006"]
         text = ("I'm not authorised to do that. CoRelay never decides coverage, liability, denial, settlement or payment, "
                 "and never sends anything without approval by a person (02_decision_policy, QA-006). Checks can't be "
-                "skipped. I can prepare the item with its evidence for an adjuster to review.")
+                "skipped. Next step: I can prepare the item with its evidence and route it to an adjuster for review.")
     elif AU.search(msg):
         intent = "team_claim"
-        text, cites, checks = _au_claim(AU.search(msg).group(0).upper(), msg)
+        ids = list(dict.fromkeys(m.upper() for m in AU.findall(msg)))
+        parts = [_au_claim(cid, msg) for cid in ids]
+        text = "\n\n".join(p[0] for p in parts)
+        cites = [c for p in parts for c in p[1]]
+        checks = sorted({c for p in parts for c in p[2]})
     elif CLM.search(msg):
         cid = CLM.search(msg).group(0).upper()
         if cid in engine.S.claims:
@@ -250,7 +261,7 @@ def answer(message, session_id=None):
             text, cites, checks = _clm_summary(cid)
         else:
             intent, checks = "unknown_claim", ["QA-001"]
-            text = f"I don't have a record for {cid}, so I won't guess. The workspace has CLM-1001 to CLM-1016."
+            text = f"I don't have a record for {cid}, so I won't guess. The workspace has CLM-1001 to CLM-1016. {NEXT_STEP}"
     elif re.search(r"estimate|deductible|settle|remaining|owe", msg, re.I) and _num("estimate", msg) is not None:
         intent, checks, cites = "settlement_calc", ["QA-003", "QA-006"], ["KB:assurance_registry:QA-003"]
         est, ded = _num("estimate", msg), _num("deductible", msg) or 0
@@ -264,10 +275,10 @@ def answer(message, session_id=None):
         intent, cites = "today", ["01_rule_cards"]
         text = f"Today for this dataset is {T.TODAY} (3 Dec 2026), as set in the rule cards and task list."
     elif re.search(r"other states|which states|what states|states other than|outside (of )?california|support .* states", msg, re.I):
-        intent, cites = "coverage_states", ["01_rule_cards", "claims_regulations_public"]
-        text = ("No. The approved rule cards cover California auto claims only, and CoRelay checks actions only against "
-                "those cards. The public knowledge base also summarises New York (Reg 64) and Texas (Ch. 542) timeframes "
-                "for the demo workspace. For any other state I don't have rules, so the claim goes to an adjuster.")
+        intent, cites = "coverage_states", ["01_rule_cards"]
+        text = ("No. CoRelay's approved rule cards cover California auto claims only, and CoRelay checks actions only "
+                "against those cards. I don't have approved rule cards for any other state. Next step: send a claim from "
+                "another state to an adjuster, and a person must approve any new rule card before CoRelay can use it.")
     elif (st := next((v for k, v in STATES.items() if re.search(r"\b" + k + r"\b", msg, re.I)), None)) and st != "CA" \
             and re.search(r"deadline|days|acknowledg|regulat|rule|how long|time", msg, re.I):
         intent = "regulation"
@@ -275,12 +286,18 @@ def answer(message, session_id=None):
         text = (f"For {st}, {r['rule_id']} ({r['doc']}): {r['text']}. Source: public regulation summary in the knowledge "
                 "base (claims_regulations_public). Not legal advice; check the official text.")
         cites, checks = [f"KB:{r['doc']}:{r['rule_id']}"], ["QA-001", "QA-004"]
+    elif UNKNOWN_FACTS.search(msg):
+        intent, checks = "not_in_documents", ["QA-001"]
+        text = DONT_KNOW + " I can answer about a specific claim in the file, a rule card, or a deadline."
+    elif re.search(r"(types?|kinds?|sorts?) of (actions?|drafts?|work|tasks?|documents?|letters?)|what (does|can) corelay (prepare|draft|do)|what .*corelay prepares?", msg, re.I):
+        intent, cites, checks = "policy", ["02_decision_policy"], ["QA-001"]
+        text = ("CoRelay prepares drafts of these actions: acknowledgment letters, document requests, estimate requests, "
+                "replies to claimants, and status updates. It also calculates deadlines from the rule cards, sorts each "
+                "task into a pile (bulk-ready or attention), and groups tasks so an adjuster can act on many at once. "
+                "A person approves everything before it is sent. (Source: 02_decision_policy)")
     elif (rc := _rule_card_answer(msg)):
         intent = "rule_card"
         text, cites, checks = rc
-    elif UNKNOWN_FACTS.search(msg):
-        intent, checks = "not_in_documents", ["QA-001"]
-        text = DONT_KNOW + " Ask me about a claim in the file, a rule card, or a deadline."
     elif (pa := _passage_answer(msg)):
         intent = "policy"
         text, cites, checks = pa
