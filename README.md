@@ -44,6 +44,14 @@ All claim records are synthetic.
 ## Merget
 Development runs through GitHub with the **Merget** GitHub App installed on this repository. Merget is a semantic merge queue: parallel PRs (from teammates or coding agents) are ordered and conflict-checked before merging.
 
+## Tests
+```bash
+python -m unittest discover -s tests -v
+```
+- `test_assurance.py`: runtime assurance loop, settlement regression RT-001, policy-number masking RT-002, human-approval boundary, benchmark before/after.
+- `test_chat.py`: the questions PRISM "Test your AI" flagged, kept as regression cases.
+- `test_api.py`: the HTTP contract of `/api/agent` (accepts message/input/prompt/query or OpenAI-style messages and returns `response` plus `choices`).
+
 ## Run locally
 ```bash
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
